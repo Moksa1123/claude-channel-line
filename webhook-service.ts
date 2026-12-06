@@ -5,7 +5,7 @@
  * - 收到 LINE 訊息後存入 ~/.claude/channels/line/messages/
  * - MCP server (server.ts) 從該目錄讀取並轉發給 Claude
  */
-import { createHmac } from 'crypto'
+import { createHash, createHmac, timingSafeEqual } from 'crypto'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { join } from 'path'
 
@@ -97,7 +97,9 @@ async function lineReply(replyToken: string, text: string) {
 // ── 簽名驗證 ──────────────────────────────────────────────
 function verifySignature(rawBody: string, signature: string): boolean {
   const expected = createHmac('sha256', SECRET).update(rawBody).digest('base64')
-  return expected === signature
+  // Hash both sides so the compare is constant-time and a length mismatch cannot throw.
+  const digest = (v: string) => createHash('sha256').update(v).digest()
+  return timingSafeEqual(digest(expected), digest(signature))
 }
 
 // ── Webhook Server ────────────────────────────────────────

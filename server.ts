@@ -2,7 +2,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { createHmac } from 'crypto'
+import { createHash, createHmac, timingSafeEqual } from 'crypto'
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync } from 'fs'
 import { join, dirname } from 'path'
 import { execSync } from 'child_process'
@@ -171,7 +171,9 @@ function flexMessage(altText: string, contents: object): object {
 // ── 簽名驗證 ──────────────────────────────────────────────
 function verifySignature(rawBody: string, signature: string): boolean {
   const expected = createHmac('sha256', SECRET).update(rawBody).digest('base64')
-  return expected === signature
+  // Hash both sides so the compare is constant-time and a length mismatch cannot throw.
+  const digest = (v: string) => createHash('sha256').update(v).digest()
+  return timingSafeEqual(digest(expected), digest(signature))
 }
 
 // ── MCP Server ────────────────────────────────────────────
